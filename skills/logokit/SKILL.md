@@ -89,17 +89,52 @@ Poll every 3-5 seconds. The job progresses through states: `pending` → `proces
 }
 ```
 
-### Step 3: Download Assets
+### Step 3: List Available Assets
 
 ```bash
-# Download specific asset type
-curl -o logo.png \
-  https://api.logokit.app/v1/downloads/{jobId}/{candidateId}/square \
-  -H "Authorization: Bearer $LOGOKIT_API_KEY"
-
-# List all downloadable assets with signed URLs
 curl https://api.logokit.app/v1/downloads/{jobId}/{candidateId} \
   -H "Authorization: Bearer $LOGOKIT_API_KEY"
+```
+
+**Response:**
+```json
+{
+  "jobId": "job_abc123",
+  "candidateId": "cand_xyz",
+  "assets": [
+    { "type": "square", "filename": "square.png", "url": "https://...", "category": "base", "description": "Square logo (1024x1024)" },
+    { "type": "wordmark", "filename": "wordmark.png", "url": "https://...", "category": "base", "description": "Wordmark logo" },
+    { "type": "svg", "filename": "logo.svg", "url": "https://...", "category": "base", "description": "Vector logo (SVG)" }
+  ],
+  "apiVersion": "v1"
+}
+```
+
+Note: Available assets vary per candidate. Not all candidates include `trimmed` or `svg`.
+
+### Step 4: Download All Assets
+
+There is no bulk download endpoint. Download each asset individually by type:
+
+```bash
+# Download a single asset
+curl -o logo-square.png \
+  https://api.logokit.app/v1/downloads/{jobId}/{candidateId}/square \
+  -H "Authorization: Bearer $LOGOKIT_API_KEY"
+```
+
+**To download all assets for a candidate**, iterate over the asset list from Step 3:
+
+```bash
+# Example: download all assets into a directory
+mkdir -p logos/{brandName}
+for asset in square wordmark trimmed svg; do
+  curl -sf -o "logos/{brandName}/${asset}.png" \
+    "https://api.logokit.app/v1/downloads/{jobId}/{candidateId}/${asset}" \
+    -H "Authorization: Bearer $LOGOKIT_API_KEY" \
+    && echo "Downloaded ${asset}" \
+    || echo "Skipped ${asset} (not available)"
+done
 ```
 
 ## Brand Brief Parameters
@@ -130,11 +165,11 @@ curl https://api.logokit.app/v1/downloads/{jobId}/{candidateId} \
 
 ## Asset Types
 
-**Base assets** (always available):
+**Base assets** (availability varies per candidate):
 - `square` - Square logo (1024x1024 PNG)
 - `wordmark` - Wordmark logo (PNG)
-- `trimmed` - Trimmed logo, transparent padding removed (PNG)
-- `svg` - Vector logo (SVG)
+- `trimmed` - Trimmed logo, transparent padding removed (PNG) — may not be present
+- `svg` - Vector logo (SVG) — may not be present
 
 **Derivative assets** (generate on demand):
 - `favicon_16` - Favicon 16x16
@@ -159,5 +194,6 @@ curl https://api.logokit.app/v1/downloads/{jobId}/{candidateId} \
 2. **Default to** `"color": { "type": "auto" }` and `"markType": "IconWordmark"` unless the user specifies otherwise.
 3. **Infer category and style** from context (e.g., a restaurant project → `Restaurant` category).
 4. **Poll patiently** - logo generation takes 15-60 seconds. Poll every 5 seconds and inform the user it's in progress.
-5. **Present results** - show the user the available asset types and ask which they'd like to download.
-6. **Handle 402 gracefully** - if credits are insufficient, direct the user to https://logokit.app to purchase more.
+5. **Download all assets by default** - after generation completes, list assets (Step 3) and download all available ones. Save into a `logos/{brandName}/` directory. No need to ask which to download unless the user specifies.
+6. **Handle missing assets** - not all candidates have `trimmed` or `svg`. Skip gracefully if an asset returns 404.
+7. **Handle 402 gracefully** - if credits are insufficient, direct the user to https://logokit.app to purchase more.
