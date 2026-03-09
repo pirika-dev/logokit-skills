@@ -30,6 +30,26 @@ https://api.logokit.app
 
 ## Workflow
 
+### Step 0: Check Credit Balance
+
+Before generating, check if the user has enough credits:
+
+```bash
+curl https://api.logokit.app/v1/credits \
+  -H "Authorization: Bearer $LOGOKIT_API_KEY"
+```
+
+**Response:**
+```json
+{
+  "credits": 10,
+  "purchaseUrl": "https://logokit.app",
+  "apiVersion": "v1"
+}
+```
+
+If `credits` is 0, **stop and tell the user**: "クレジットがありません。こちらからクレジットを購入してください: https://logokit.app"
+
 ### Step 1: Create a Logo Generation Job
 
 ```bash
@@ -196,4 +216,5 @@ done
 4. **Poll patiently** - logo generation takes 15-60 seconds. Poll every 5 seconds and inform the user it's in progress.
 5. **Download all assets by default** - after generation completes, list assets (Step 3) and download all available ones. Save into a `logos/{brandName}/` directory. No need to ask which to download unless the user specifies.
 6. **Handle missing assets** - not all candidates have `trimmed` or `svg`. Skip gracefully if an asset returns 404.
-7. **Handle 402 gracefully** - if credits are insufficient, direct the user to https://logokit.app to purchase more.
+7. **Always check credits first** - call `GET /v1/credits` before generating. If credits are 0, tell the user to purchase at the `purchaseUrl` returned in the response. Do NOT attempt generation with 0 credits.
+8. **Handle 402 gracefully** - if credits are insufficient despite the check, direct the user to https://logokit.app to purchase more.
